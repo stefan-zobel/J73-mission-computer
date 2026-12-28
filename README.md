@@ -6,7 +6,7 @@ second it reads the sensors, navigates along a flight plan, flies the aircraft t
 autopilot, manages the fuel, watches the health of the terminals on the bus, and tells the display
 and the flight recorder.
 
-The program runs on J73-jvm, an implementation of J73 on the Java virtual machine,
+The program runs on [J73-jvm](https://github.com/stefan-zobel/J73-jvm), an implementation of J73 on the Java virtual machine,
 and uses its virtual bus. The aircraft, its seven remote terminals and the faults are a simulation
 in Java; a cockpit page in the browser shows a flight, live or from a record.
 
@@ -36,7 +36,7 @@ shows the J73 declaration of its data words and their values, decoded with that 
 
 ## Running it
 
-You need JDK 25 or later and a checkout of J73-jvm next to this folder.
+You need JDK 25 or later and a checkout of [J73-jvm](https://github.com/stefan-zobel/J73-jvm) next to this folder.
 
 ```
 # once: build the J73-jvm tool
