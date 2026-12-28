@@ -1,0 +1,81 @@
+START
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"GUIDE - the control laws of the autopilot. Each law turns an error
+ into a command to the flight control system: a bank angle, a rate of
+ climb, a position of the thrust lever."
+
+CONSTANT ITEM ROLLGAIN F = 1.5;      "bank per radian of track error"
+CONSTANT ITEM MAXROLL F = 0.5236;    "30 degrees"
+CONSTANT ITEM ALTGAIN F = 0.2;       "climb per meter of altitude error"
+CONSTANT ITEM MAXCLIMB F = 10.0;     "meters per second"
+CONSTANT ITEM MAXSINK F = 15.0;
+CONSTANT ITEM TERRGAIN F = 0.3;      "share of a new terrain sample"
+CONSTANT ITEM SPDGAIN F = 0.04;      "thrust per meter per second"
+CONSTANT ITEM SPDRESET F = 0.0008;   "integral part, for each period"
+
+ITEM INTEGRAL F = 0.3;               "integral part of the speed law"
+ITEM TERRAIN F = 0.0;                "rate at which the ground rises"
+
+"Bank toward the track of the flight plan, or toward the heading the
+ pilot selected."
+DEF PROC LATERALLAW;
+BEGIN
+  ITEM ERROR F;
+  CASE LATMODE;
+    BEGIN
+    (V(LNAV)):
+      BEGIN
+      TGTHDG = DESTRK;
+      ERROR = FOLD(DESTRK - TRACK);
+      END
+    (V(HDGSEL)):
+      BEGIN
+      TGTHDG = SELHDG;
+      ERROR = FOLD(SELHDG - HDG);
+      END
+    END
+  ROLLCMD = LIMIT(ROLLGAIN * ERROR, -MAXROLL, MAXROLL);
+END
+
+"Climb toward the altitude to hold. On a low leg the error is that of
+ the radar height, and the rate at which the ground rises is added, so
+ the aircraft follows the terrain without lagging behind it."
+DEF PROC VERTICALLAW;
+BEGIN
+  CASE VERTMODE;
+    BEGIN
+    (V(RHT)):
+      BEGIN
+      TERRAIN = TERRAIN + TERRGAIN * (VSPD - RHRATE - TERRAIN);
+      VSCMD = LIMIT(ALTGAIN * (LOWHGT - RHEIGHT) + TERRAIN,
+                    -MAXSINK, MAXCLIMB);
+      END
+    (DEFAULT):
+      BEGIN
+      TERRAIN = 0.0;
+      VSCMD = LIMIT(ALTGAIN * (TGTALT - ALT), -MAXSINK, MAXCLIMB);
+      END
+    END
+END
+
+"A proportional and integral law. The integral part stops while the
+ thrust lever is at a limit, so it does not wind up."
+DEF PROC SPEEDLAW;
+BEGIN
+  ITEM ERROR F;
+  ITEM LEVER F;
+  ERROR = TGTSPD - TAS;
+  LEVER = SPDGAIN * ERROR + INTEGRAL;
+  IF LEVER > 1.0;
+    LEVER = 1.0;
+  ELSE IF LEVER < 0.0;
+    LEVER = 0.0;
+  ELSE
+    INTEGRAL = INTEGRAL + SPDRESET * ERROR;
+  THRCMD = LEVER;
+END
+
+TERM

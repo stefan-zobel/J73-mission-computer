@@ -1,0 +1,22 @@
+# Sensors fail on the way. The air data computer is silent for half a
+# minute in the cruise; the mission computer flies on with the inertial
+# altitude. Later it answers busy for a moment, which is no failure.
+# On the low legs the radar altimeter fails; the autopilot climbs to
+# the safe altitude of the leg until the radar is back.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+wind from 200 speed 10
+fuel left 900 right 900
+duration 800
+
+at 180 fault ADC noresp 30
+at 260 fault ADC busy 0.3
+at 430 fault RALT noresp 40
+
+expect exit 0
+expect text CAUTION ADC FAIL
+expect text CLEARED ADC FAIL
+expect text CAUTION RALT FAIL
+expect text CLEARED RALT FAIL
+expect text FLIGHT PLAN COMPLETE
+expect reach 700
+expect final altitude 1500 30

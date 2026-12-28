@@ -1,0 +1,64 @@
+START COMPOOL BUSDEF;
+
+"BUSDEF - the window of the bus: the storage that the mission computer
+ shares with the device AIRCRAFT. The device sends the message blocks
+ once in every frame and writes the answers of the terminals back.
+ The layout is that of the MIL-STD-1553B bus of J73-jvm."
+
+CONSTANT ITEM MAXBLK S 15 = 8;       "message blocks in a frame"
+CONSTANT ITEM BUSBASE S 31 = 61440;  "address of the first word"
+
+DEF TABLE HDR W 4;
+  BEGIN
+  ITEM FRAMENO U 16 POS(0,0);        "number of the frame, by the device"
+  ITEM BLOCKS  U 16 POS(0,1);        "blocks to send, by the program"
+  ITEM BUSTIME U 16 POS(0,2);        "microseconds of the last frame"
+  ITEM BUSERRS U 16 POS(0,3);        "blocks with an error bit"
+  END
+
+DEF TABLE MSG (1:MAXBLK) W 38;
+  BEGIN
+  ITEM RTADDR   U 5  POS(0,0);       "command word: terminal address"
+  ITEM TRANSMIT B 1  POS(5,0);       "  the terminal transmits"
+  ITEM SUBADDR  U 5  POS(6,0);       "  subaddress, 0 for a mode command"
+  ITEM WORDCNT  U 5  POS(11,0);      "  word count or mode code"
+  ITEM COMMAND2 U 16 POS(0,1);       "second command word, not used"
+  ITEM CONTROL  U 16 POS(0,2);       "control word, always zero"
+  ITEM SENT     B 1  POS(0,3);       "block status: the message was sent"
+  ITEM NOANSWER B 1  POS(1,3);       "  no status word came"
+  ITEM MSGERROR B 1  POS(2,3);       "  message error in the status word"
+  ITEM FLAGGED  B 1  POS(3,3);       "  busy or a flag in the status word"
+  ITEM RTSTATUS U 16 POS(0,4);       "status word of the terminal"
+  ITEM RTBUSY   B 1  POS(12,4);      "  its busy bit"
+  ITEM DATA1    U 16 POS(0,6);       "first of 32 data words"
+  END
+
+"The same storage as plain words, counted from 0."
+CONSTANT ITEM HDRWORDS S 15 = 4;
+CONSTANT ITEM BLKWORDS S 15 = 38;
+CONSTANT ITEM DATAWORD S 15 = 6;      "first data word in a block"
+
+DEF TABLE WINDOW (0:307) W 1;
+  ITEM BUSWORD U 16 POS(0,0);
+
+"The window has a fixed place in the storage of the computer, as the
+ shared memory of a bus interface has. The message blocks follow the
+ header without a gap, and the plain words lie on top of both."
+OVERLAY POS(BUSBASE) : HDR, MSG : WINDOW;
+
+"Terminal addresses."
+CONSTANT ITEM RTINS  S 15 = 1;       "inertial navigation system"
+CONSTANT ITEM RTADC  S 15 = 2;       "air data computer"
+CONSTANT ITEM RTRALT S 15 = 3;       "radar altimeter"
+CONSTANT ITEM RTFUEL S 15 = 4;       "fuel system"
+CONSTANT ITEM RTFCS  S 15 = 5;       "flight control system"
+CONSTANT ITEM RTCDU  S 15 = 6;       "control and display unit"
+CONSTANT ITEM RTMFD  S 15 = 7;       "multifunction display"
+CONSTANT ITEM NRT    S 15 = 7;       "number of terminals"
+
+"Mode codes (MIL-STD-1553B, table I)."
+CONSTANT ITEM MCSTATUS S 15 = 2;     "transmit status word"
+CONSTANT ITEM MCSYNC   S 15 = 17;    "synchronize with data word"
+CONSTANT ITEM MCBIT    S 15 = 19;    "transmit built-in-test word"
+
+TERM

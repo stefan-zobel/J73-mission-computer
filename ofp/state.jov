@@ -1,0 +1,149 @@
+START COMPOOL STATE;
+
+"STATE - what the mission computer knows: the time, the health of the
+ terminals, the cautions, the sensor values, the navigation solution,
+ the modes and the commands. Every module reads and writes these data;
+ the comments say which module is the writer."
+
+TYPE REAL F;
+
+CONSTANT ITEM PI    REAL = 3.14159265;
+CONSTANT ITEM TWOPI REAL = 6.2831853;
+CONSTANT ITEM DT    REAL = 0.02;      "seconds in a minor frame"
+CONSTANT ITEM GRAV  REAL = 9.80665;
+
+"------------------------------------------------------------- time (MC)"
+
+DEF ITEM CYCLE S 31 = 0;              "minor frames since the start"
+DEF ITEM NOW REAL = 0.0;              "seconds since the start"
+DEF ITEM RUNNING B 1 = TRUE;          "the simulation goes on"
+DEF ITEM FINISHED B 1 = FALSE;        "the last waypoint is passed"
+
+"------------------------------------------------------- health (BUSIO)"
+
+CONSTANT ITEM NTERM S 15 = 7;
+
+DEF TABLE RT (1:NTERM);
+  BEGIN
+  ITEM RTNAME C 4 = 'INS ', 'ADC ', 'RALT', 'FUEL', 'FCS ', 'CDU ', 'MFD ';
+  ITEM RTFAILED B 1 = 7(FALSE);       "the terminal has failed"
+  ITEM RTMISS S 15 = 7(0);            "weight of the answers missed in a row"
+  ITEM RTGOOD S 15 = 7(0);            "answers in a row while failed"
+  END
+
+"Data that arrived in the frame just past."
+DEF ITEM NEWINS  B 1 = FALSE;
+DEF ITEM NEWADC  B 1 = FALSE;
+DEF ITEM NEWRALT B 1 = FALSE;
+DEF ITEM NEWFUEL B 1 = FALSE;
+DEF ITEM NEWSBY  B 1 = FALSE;
+DEF ITEM NEWCDU  B 1 = FALSE;
+
+"---------------------------------------------------- cautions (RECORDER)"
+
+CONSTANT ITEM NCAUT S 15 = 13;
+
+"Cautions 1 to 7 are the failures of the terminals 1 to 7."
+CONSTANT ITEM CAPDISC S 15 = 8;       "autopilot disconnected"
+CONSTANT ITEM CFUELLOW S 15 = 9;      "little fuel"
+CONSTANT ITEM CBINGO S 15 = 10;       "not enough fuel for the plan"
+CONSTANT ITEM CIMBAL S 15 = 11;       "the tanks differ"
+CONSTANT ITEM CALTLOW S 15 = 12;      "close to the ground"
+CONSTANT ITEM CDEADRK S 15 = 13;      "position by dead reckoning"
+
+DEF TABLE CAUT (1:NCAUT);
+  BEGIN
+  ITEM CAUTNAME C 10 = 'INS FAIL', 'ADC FAIL', 'RALT FAIL', 'FUEL FAIL',
+                       'FCS FAIL', 'CDU FAIL', 'MFD FAIL', 'AP DISC',
+                       'FUEL LOW', 'BINGO', 'IMBALANCE', 'ALT LOW',
+                       'DEAD RECK';
+  ITEM CAUTON B 1 = 13(FALSE);
+  END
+
+"------------------------------------------- raw sensor values (BUSIO)"
+
+DEF ITEM INSN REAL = 0.0;             "INS: position, meters"
+DEF ITEM INSE REAL = 0.0;
+DEF ITEM INSVN REAL = 0.0;            "INS: velocity over the ground"
+DEF ITEM INSVE REAL = 0.0;
+DEF ITEM INSH REAL = 0.0;             "INS: altitude and vertical velocity"
+DEF ITEM INSVV REAL = 0.0;
+DEF ITEM INSPSI REAL = 0.0;           "INS: heading, pitch, roll, radians"
+DEF ITEM INSTHETA REAL = 0.0;
+DEF ITEM INSPHI REAL = 0.0;
+DEF ITEM BAROALT REAL = 0.0;          "ADC"
+DEF ITEM BAROVS REAL = 0.0;
+DEF ITEM AIRSPD REAL = 0.0;
+DEF ITEM RHEIGHT REAL = 0.0;          "RALT: height above the ground"
+DEF ITEM RVALID B 1 = FALSE;
+DEF ITEM RHRATE REAL = 0.0;           "its rate of change"
+DEF ITEM FUELL REAL = 0.0;            "FUEL: kilograms, kilograms per second"
+DEF ITEM FUELR REAL = 0.0;
+DEF ITEM FLOW REAL = 0.0;
+DEF ITEM SBYPSI REAL = 0.0;           "FCS: standby attitude reference"
+DEF ITEM SBYTHETA REAL = 0.0;
+DEF ITEM SBYPHI REAL = 0.0;
+
+"The panel of the pilot (BUSIO)."
+DEF ITEM PANELAP B 1 = TRUE;
+DEF ITEM PANELHDG B 1 = FALSE;
+DEF ITEM PANELALT B 1 = FALSE;
+DEF ITEM PANELSPD B 1 = FALSE;
+DEF ITEM SELALT REAL = 0.0;
+DEF ITEM SELHDG REAL = 0.0;
+DEF ITEM SELSPD REAL = 0.0;
+
+"------------------------------------------- navigation solution (NAV)"
+
+DEF ITEM POSN REAL = 0.0;             "position, meters"
+DEF ITEM POSE REAL = 0.0;
+DEF ITEM VELN REAL = 0.0;             "velocity over the ground"
+DEF ITEM VELE REAL = 0.0;
+DEF ITEM GSPD REAL = 0.0;             "its magnitude"
+DEF ITEM TRACK REAL = 0.0;            "its direction, radians"
+DEF ITEM ALT REAL = 0.0;              "altitude"
+DEF ITEM VSPD REAL = 0.0;             "rate of climb"
+DEF ITEM TAS REAL = 0.0;              "true airspeed"
+DEF ITEM HDG REAL = 0.0;              "heading, pitch, roll"
+DEF ITEM PITCH REAL = 0.0;
+DEF ITEM ROLL REAL = 0.0;
+DEF ITEM WINDN REAL = 0.0;            "wind, as a velocity"
+DEF ITEM WINDE REAL = 0.0;
+DEF ITEM DEADRK B 1 = FALSE;          "the position is dead reckoning"
+DEF ITEM READY B 1 = FALSE;           "position and air data have arrived"
+
+DEF ITEM WPT S 15 = 1;                "waypoint the aircraft flies to"
+DEF ITEM FROMN REAL = 0.0;            "start of the leg"
+DEF ITEM FROME REAL = 0.0;
+DEF ITEM COURSE REAL = 0.0;           "direction of the leg"
+DEF ITEM XTE REAL = 0.0;              "cross-track error, right positive"
+DEF ITEM DIST REAL = 0.0;             "distance to the waypoint"
+DEF ITEM DESTRK REAL = 0.0;           "track to fly"
+
+"-------------------------------------------------------- modes (MODES)"
+
+TYPE LATERAL STATUS (V(LNAV), V(HDGSEL));
+TYPE VERTICAL STATUS (V(VNAV), V(ALTSEL), V(RHT));
+
+DEF ITEM APON B 1 = FALSE;            "the autopilot is engaged"
+DEF ITEM LATMODE LATERAL = V(LNAV);
+DEF ITEM VERTMODE VERTICAL = V(VNAV);
+DEF ITEM TGTALT REAL = 0.0;           "altitude to hold"
+DEF ITEM TGTSPD REAL = 0.0;           "airspeed to hold"
+DEF ITEM TGTHDG REAL = 0.0;           "heading or track to hold"
+
+"----------------------------------------------------- commands (GUIDE)"
+
+DEF ITEM ROLLCMD REAL = 0.0;          "bank angle, radians"
+DEF ITEM VSCMD REAL = 0.0;            "rate of climb"
+DEF ITEM THRCMD REAL = 0.5;           "thrust lever, 0 to 1"
+
+"---------------------------------------------------------- fuel (FUEL)"
+
+TYPE FEED STATUS (V(FEEDOFF), V(LTOR), V(RTOL));
+
+DEF ITEM FUELTOT REAL = 0.0;          "fuel on board"
+DEF ITEM RANGE REAL = 0.0;            "distance it lasts, meters"
+DEF ITEM CROSSFEED FEED = V(FEEDOFF);
+
+TERM

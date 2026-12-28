@@ -1,0 +1,10 @@
+# Recorded flights are compared byte for byte: never convert line endings.
+flights/** -text
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+
+*.jov linguist-language=Text linguist-documentation
+*.js linguist-language=Text linguist-documentation
+*.html linguist-language=Text linguist-documentation
+*.css linguist-language=Text linguist-documentation

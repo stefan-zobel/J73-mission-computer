@@ -1,0 +1,58 @@
+START
+!COMPOOL ('BUSDEF');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"MODES - the modes of the autopilot, from the panel of the pilot, the
+ flight plan and the health of the terminals."
+
+CONSTANT ITEM LOWRADAR F = 250.0;    "caution below this radar height"
+CONSTANT ITEM LOWBARO F = 600.0;     "without radar: below this altitude"
+
+ITEM LATCHED B 1 = FALSE;            "disconnected until the switch is cycled"
+
+DEF PROC SETMODES;
+BEGIN
+  ITEM WP S 15;
+  "The autopilot disconnects when the flight control system fails and
+   stays off until the pilot sets the switch to off and on again."
+  IF APON AND RTFAILED(RTFCS);
+    LATCHED = TRUE;
+  IF NOT PANELAP;
+    LATCHED = FALSE;
+  APON = PANELAP AND (NOT LATCHED) AND (NOT RTFAILED(RTFCS)) AND READY;
+  RAISE(CAPDISC, LATCHED);
+
+  WP = WPT;
+  IF WP > NWPT;
+    WP = NWPT;
+  IF PANELHDG;
+    LATMODE = V(HDGSEL);
+  ELSE
+    LATMODE = V(LNAV);
+  IF PANELSPD;
+    TGTSPD = SELSPD;
+  ELSE
+    TGTSPD = WPSPEED(WP);
+  IF PANELALT;
+    BEGIN
+    VERTMODE = V(ALTSEL);
+    TGTALT = SELALT;
+    END
+  ELSE
+    BEGIN
+    TGTALT = WPALT(WP);
+    IF WPLOW(WP) AND RVALID;
+      VERTMODE = V(RHT);
+    ELSE
+      VERTMODE = V(VNAV);
+    END
+
+  IF RVALID;
+    RAISE(CALTLOW, RHEIGHT < LOWRADAR);
+  ELSE
+    RAISE(CALTLOW, READY AND ALT < LOWBARO);
+END
+
+TERM

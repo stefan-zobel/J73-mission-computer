@@ -1,0 +1,79 @@
+START
+!COMPOOL ('STATE');
+!COMPOOL ('ICD');
+
+"UTIL - arithmetic helpers."
+
+DEF PROC LIMIT(VALUE, LOW, HIGH) F;
+BEGIN
+  ITEM VALUE F;
+  ITEM LOW F;
+  ITEM HIGH F;
+  LIMIT = VALUE;
+  IF VALUE < LOW;
+    LIMIT = LOW;
+  IF VALUE > HIGH;
+    LIMIT = HIGH;
+END
+
+"An angle brought into the range from -pi up to pi."
+DEF PROC FOLD(VALUE) F;
+BEGIN
+  ITEM VALUE F;
+  ITEM WORK F;
+  WORK = VALUE;
+  WHILE WORK >= PI;
+    WORK = WORK - TWOPI;
+  WHILE WORK < -PI;
+    WORK = WORK + TWOPI;
+  FOLD = WORK;
+END
+
+"Radians as a fraction of a half circle. The word cannot hold +1, so
+ an angle that rounds to 180 degrees becomes -180 degrees."
+DEF PROC TOANGLE(VALUE) ANGLE;
+BEGIN
+  ITEM VALUE F;
+  ITEM HALF F;
+  HALF = FOLD(VALUE) / PI;
+  IF HALF > 0.99996;
+    HALF = -1.0;
+  IF HALF < -1.0;
+    HALF = -1.0;
+  TOANGLE = (* ANGLE *)(HALF);
+END
+
+"A fixed item cannot hold a value outside its range: the conversion of
+ such a value is an error. The helpers below keep a value in range."
+
+DEF PROC TOMETERS(VALUE) METERS;
+BEGIN
+  ITEM VALUE F;
+  TOMETERS = (* METERS *)(LIMIT(VALUE, -16384.0, 16383.5));
+END
+
+DEF PROC TOSPEED(VALUE) VELOCITY;
+BEGIN
+  ITEM VALUE F;
+  TOSPEED = (* VELOCITY *)(LIMIT(VALUE, -512.0, 511.98));
+END
+
+DEF PROC TOCLIMB(VALUE) CLIMB;
+BEGIN
+  ITEM VALUE F;
+  TOCLIMB = (* CLIMB *)(LIMIT(VALUE, -128.0, 127.99));
+END
+
+DEF PROC TOKILOS(VALUE) KILOS;
+BEGIN
+  ITEM VALUE F;
+  TOKILOS = (* KILOS *)(LIMIT(VALUE, 0.0, 8191.75));
+END
+
+DEF PROC TORATIO(VALUE) RATIO;
+BEGIN
+  ITEM VALUE F;
+  TORATIO = (* RATIO *)(LIMIT(VALUE, 0.0, 0.99996));
+END
+
+TERM

@@ -1,0 +1,10 @@
+# The flight control system does not answer at power-up. The self-test
+# finds it, and the mission computer refuses to fly.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+duration 60
+
+at 0 fault FCS noresp 5
+
+expect exit 3
+expect text CAUTION FCS FAIL
+expect text NO-GO

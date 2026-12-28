@@ -1,0 +1,17 @@
+# The inertial navigation system fails for a minute, through a turn.
+# The mission computer navigates by dead reckoning: the standby heading,
+# the airspeed and the wind it found before.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+wind from 250 speed 12
+fuel left 900 right 900
+duration 800
+
+at 130 fault INS noresp 60
+
+expect exit 0
+expect text CAUTION INS FAIL
+expect text CAUTION DEAD RECK
+expect text CLEARED DEAD RECK
+expect text FLIGHT PLAN COMPLETE
+expect reach 900
+expect final altitude 1500 30

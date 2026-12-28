@@ -1,0 +1,82 @@
+START
+!COMPOOL ('J73IO');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+
+"RECORDER - the flight recorder: a line of text for each second of the
+ flight and for each event, and the cautions, whose changes are events."
+
+DEF PROC RECHEAD;
+BEGIN
+  PUTA(SYSOUT, '   TIME AP LAT  VERT TO     NORTH    EAST    ALT', 0);
+  PUTA(SYSOUT, '   SPD   HDG  ROLL    VS  FUEL', 0);
+  ENDREC(SYSOUT);
+END
+
+DEF PROC RECLINE;
+BEGIN
+  ITEM DEGREES F;
+  PUTF(SYSOUT, NOW, 7, 1);
+  IF APON;
+    PUTA(SYSOUT, ' ON', 0);
+  ELSE
+    PUTA(SYSOUT, ' --', 0);
+  CASE LATMODE;
+    BEGIN
+    (V(LNAV)): PUTA(SYSOUT, ' NAV', 5);
+    (V(HDGSEL)): PUTA(SYSOUT, ' HDG', 5);
+    END
+  CASE VERTMODE;
+    BEGIN
+    (V(VNAV)): PUTA(SYSOUT, ' VNAV', 5);
+    (V(ALTSEL)): PUTA(SYSOUT, ' ALT', 5);
+    (V(RHT)): PUTA(SYSOUT, ' RHT', 5);
+    END
+  PUTX(SYSOUT, 1);
+  IF WPT <= NWPT;
+    PUTA(SYSOUT, WPNAME(WPT), 5);
+  ELSE
+    PUTA(SYSOUT, '-----', 5);
+  PUTF(SYSOUT, POSN, 9, 0);
+  PUTF(SYSOUT, POSE, 8, 0);
+  PUTF(SYSOUT, ALT, 7, 0);
+  PUTF(SYSOUT, TAS, 6, 1);
+  DEGREES = HDG * 180.0 / PI;
+  IF DEGREES < 0.0;
+    DEGREES = DEGREES + 360.0;
+  PUTF(SYSOUT, DEGREES, 6, 1);
+  PUTF(SYSOUT, ROLL * 180.0 / PI, 6, 1);
+  PUTF(SYSOUT, VSPD, 6, 1);
+  PUTF(SYSOUT, FUELTOT, 6, 0);
+  ENDREC(SYSOUT);
+END
+
+DEF PROC RECEVENT(TEXT);
+BEGIN
+  ITEM TEXT C 40;
+  PUTF(SYSOUT, NOW, 7, 2);
+  PUTX(SYSOUT, 1);
+  PUTA(SYSOUT, TEXT, 0);
+  ENDREC(SYSOUT);
+END
+
+"Sets or clears a caution. Only a change is recorded."
+DEF PROC RAISE(INDEX, ON);
+BEGIN
+  ITEM INDEX S 15;
+  ITEM ON B 1;
+  IF CAUTON(INDEX) <> ON;
+    BEGIN
+    CAUTON(INDEX) = ON;
+    PUTF(SYSOUT, NOW, 7, 2);
+    IF ON;
+      PUTA(SYSOUT, ' CAUTION ', 0);
+    ELSE
+      PUTA(SYSOUT, ' CLEARED ', 0);
+    PUTX(SYSOUT, 1);
+    PUTA(SYSOUT, CAUTNAME(INDEX), 0);
+    ENDREC(SYSOUT);
+    END
+END
+
+TERM

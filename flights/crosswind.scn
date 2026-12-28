@@ -1,0 +1,11 @@
+# The flight plan in a strong wind from the northwest. The autopilot
+# holds the track of each leg, so the aircraft flies with a drift angle.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+wind from 300 speed 25
+fuel left 900 right 900
+duration 800
+
+expect exit 0
+expect text FLIGHT PLAN COMPLETE
+expect reach 1200
+expect final altitude 1500 30

@@ -1,0 +1,149 @@
+START COMPOOL ICD;
+
+"ICD - the interface control document: the data words of every message
+ on the bus. Each message is a table type whose items have positions;
+ a pointer to the first data word of a message block gives access.
+
+ A fixed item says its own scaling: METERS is A,R 14,1, a signed value
+ with 14 integer bits and 1 fraction bit, so one step is half a meter.
+ The attribute R says that a conversion to the type rounds to the
+ nearest step; without it J73-jvm would take the step below.
+ An angle is a fraction of a half circle: 0.5 is 90 degrees, and the
+ word wraps around at 180 degrees."
+
+TYPE ANGLE    A,R 0,15;              "half circles, -1 up to 1"
+TYPE METERS   A,R 14,1;              "meters, steps of 0.5"
+TYPE VELOCITY A,R 9,6;               "meters per second, steps of 1/64"
+TYPE CLIMB    A,R 7,8;               "meters per second, steps of 1/256"
+TYPE KILOS    A,R 13,2;              "kilograms, steps of 0.25"
+TYPE FLOWRATE A,R 3,12;              "kilograms per second"
+TYPE RATIO    A,R 0,15;              "0 up to 1"
+TYPE POSITION A,R 20,11;             "meters in two words, steps of 1/2048"
+
+"INS, terminal 1, transmits subaddress 1."
+TYPE INSMSG TABLE W 12;
+  BEGIN
+  ITEM INSNORTH POSITION POS(0,0);   "position north of the origin"
+  ITEM INSEAST  POSITION POS(0,2);   "position east of the origin"
+  ITEM INSVELN  VELOCITY POS(0,4);   "velocity over the ground, north"
+  ITEM INSVELE  VELOCITY POS(0,5);   "velocity over the ground, east"
+  ITEM INSALT   METERS   POS(0,6);   "inertial altitude"
+  ITEM INSVS    CLIMB    POS(0,7);   "vertical velocity"
+  ITEM INSHDG   ANGLE    POS(0,8);   "true heading"
+  ITEM INSPITCH ANGLE    POS(0,9);
+  ITEM INSROLL  ANGLE    POS(0,10);
+  ITEM INSVALID B 1      POS(0,11);  "the platform is aligned"
+  END
+
+"ADC, terminal 2, transmits subaddress 1."
+TYPE ADCMSG TABLE W 3;
+  BEGIN
+  ITEM ADCALT METERS   POS(0,0);     "barometric altitude"
+  ITEM ADCTAS VELOCITY POS(0,1);     "true airspeed"
+  ITEM ADCVS  CLIMB    POS(0,2);     "rate of climb"
+  END
+
+"RALT, terminal 3, transmits subaddress 1."
+TYPE RALTMSG TABLE W 2;
+  BEGIN
+  ITEM RALTHGT   METERS POS(0,0);    "height above the ground"
+  ITEM RALTVALID B 1    POS(0,1);    "the ground is in range"
+  END
+
+"FUEL, terminal 4, transmits subaddress 1 and receives subaddress 2."
+TYPE FUELMSG TABLE W 3;
+  BEGIN
+  ITEM FUELLEFT  KILOS    POS(0,0);
+  ITEM FUELRIGHT KILOS    POS(0,1);
+  ITEM FUELFLOW  FLOWRATE POS(0,2);  "flow to the engine"
+  END
+
+TYPE XFEED STATUS (V(XOFF), V(XLTOR), V(XRTOL));
+
+TYPE FUELCMD TABLE W 1;
+  BEGIN
+  ITEM FUELXFEED U 2 POS(14,0);      "0 off, 1 left to right, 2 right to left"
+  END
+
+"FCS, terminal 5, receives subaddress 1 and transmits subaddress 2."
+TYPE FCSCMD TABLE W 4;
+  BEGIN
+  ITEM FCSROLL   ANGLE POS(0,0);     "commanded bank angle"
+  ITEM FCSCLIMB  CLIMB POS(0,1);     "commanded rate of climb"
+  ITEM FCSTHRUST RATIO POS(0,2);     "commanded thrust lever"
+  ITEM FCSENGAGE B 1   POS(0,3);     "the autopilot is engaged"
+  END
+
+TYPE FCSMSG TABLE W 3;
+  BEGIN
+  ITEM SBYHDG   ANGLE POS(0,0);      "standby attitude reference"
+  ITEM SBYPITCH ANGLE POS(0,1);
+  ITEM SBYROLL  ANGLE POS(0,2);
+  END
+
+"CDU, terminal 6, transmits subaddress 1."
+TYPE CDUMSG TABLE W 4;
+  BEGIN
+  ITEM CDUAP    B 1      POS(0,0);   "autopilot switch"
+  ITEM CDUHDG   B 1      POS(1,0);   "lateral: selected heading"
+  ITEM CDUALT   B 1      POS(2,0);   "vertical: selected altitude"
+  ITEM CDUSPD   B 1      POS(3,0);   "speed: selected speed"
+  ITEM CDUSELALT METERS  POS(0,1);
+  ITEM CDUSELHDG ANGLE   POS(0,2);
+  ITEM CDUSELSPD VELOCITY POS(0,3);
+  END
+
+"MFD, terminal 7, receives subaddresses 1 to 4."
+TYPE MFDATT TABLE W 10;              "subaddress 1: flight display"
+  BEGIN
+  ITEM DPITCH  ANGLE    POS(0,0);
+  ITEM DROLL   ANGLE    POS(0,1);
+  ITEM DHDG    ANGLE    POS(0,2);
+  ITEM DALT    METERS   POS(0,3);
+  ITEM DSPD    VELOCITY POS(0,4);
+  ITEM DVS     CLIMB    POS(0,5);
+  ITEM DTGTALT METERS   POS(0,6);
+  ITEM DTGTHDG ANGLE    POS(0,7);
+  ITEM DTGTSPD VELOCITY POS(0,8);
+  ITEM DAPON   B 1      POS(0,9);    "autopilot engaged"
+  ITEM DLAT    U 2      POS(1,9);    "lateral mode"
+  ITEM DVERT   U 2      POS(3,9);    "vertical mode"
+  ITEM DSPDSEL B 1      POS(5,9);    "selected speed"
+  ITEM DDEADRK B 1      POS(6,9);    "dead reckoning"
+  ITEM DRVALID B 1      POS(7,9);    "radar height valid"
+  END
+
+TYPE MFDNAV TABLE W 12;              "subaddress 2: navigation display"
+  BEGIN
+  ITEM DNORTH  POSITION POS(0,0);
+  ITEM DEAST   POSITION POS(0,2);
+  ITEM DTRACK  ANGLE    POS(0,4);
+  ITEM DGSPD   VELOCITY POS(0,5);
+  ITEM DWPT    U 16     POS(0,6);    "waypoint the aircraft flies to"
+  ITEM DNWPT   U 16     POS(0,7);    "waypoints in the plan"
+  ITEM DDIST   U 16     POS(0,8);    "distance to it, steps of 10 m"
+  ITEM DXTE    METERS   POS(0,9);    "cross-track error, right positive"
+  ITEM DFUEL   KILOS    POS(0,10);   "fuel on board"
+  ITEM DRHGT   METERS   POS(0,11);   "radar height"
+  END
+
+TYPE MFDSTAT TABLE W 3;              "subaddress 3: cautions"
+  BEGIN
+  ITEM DCAUTION B 16 POS(0,0);       "one bit for each caution"
+  ITEM DFAILED  B 16 POS(0,1);       "bit n: terminal n has failed"
+  ITEM DRANGE   U 16 POS(0,2);       "range with the fuel, kilometers"
+  END
+
+TYPE MFDPLAN TABLE W 12;             "subaddress 4: one waypoint"
+  BEGIN
+  ITEM DPINDEX U 16     POS(0,0);
+  ITEM DPCOUNT U 16     POS(0,1);
+  ITEM DPNORTH POSITION POS(0,2);
+  ITEM DPEAST  POSITION POS(0,4);
+  ITEM DPALT   METERS   POS(0,6);
+  ITEM DPSPD   VELOCITY POS(0,7);
+  ITEM DPLOW   B 1      POS(0,8);    "flown at radar height"
+  ITEM DPNAME  C 6      POS(0,9);    "its name, two characters in a word"
+  END
+
+TERM

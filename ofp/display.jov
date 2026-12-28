@@ -1,0 +1,98 @@
+START
+!COMPOOL ('BUSDEF');
+!COMPOOL ('ICD');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"DISPLAY - the messages to the multifunction display. Each procedure
+ fills the data words of a message block through a pointer to the
+ table type of the message."
+
+"Subaddress 1: attitude, altitude, speed, and what the autopilot holds."
+DEF PROC SHOWATT(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM PAGE P MFDATT;
+  PAGE = (* P MFDATT *)(LOC(DATA1(BLK)));
+  DPITCH @ PAGE = TOANGLE(PITCH);
+  DROLL @ PAGE = TOANGLE(ROLL);
+  DHDG @ PAGE = TOANGLE(HDG);
+  DALT @ PAGE = TOMETERS(ALT);
+  DSPD @ PAGE = TOSPEED(TAS);
+  DVS @ PAGE = TOCLIMB(VSPD);
+  DTGTALT @ PAGE = TOMETERS(TGTALT);
+  DTGTHDG @ PAGE = TOANGLE(TGTHDG);
+  DTGTSPD @ PAGE = TOSPEED(TGTSPD);
+  DAPON @ PAGE = APON;
+  CASE LATMODE;
+    BEGIN
+    (V(LNAV)): DLAT @ PAGE = 0;
+    (V(HDGSEL)): DLAT @ PAGE = 1;
+    END
+  CASE VERTMODE;
+    BEGIN
+    (V(VNAV)): DVERT @ PAGE = 0;
+    (V(ALTSEL)): DVERT @ PAGE = 1;
+    (V(RHT)): DVERT @ PAGE = 2;
+    END
+  DSPDSEL @ PAGE = PANELSPD;
+  DDEADRK @ PAGE = DEADRK;
+  DRVALID @ PAGE = RVALID;
+END
+
+"Subaddress 2: position, track, the active waypoint, fuel."
+DEF PROC SHOWNAV(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM PAGE P MFDNAV;
+  PAGE = (* P MFDNAV *)(LOC(DATA1(BLK)));
+  DNORTH @ PAGE = (* POSITION *)(POSN);
+  DEAST @ PAGE = (* POSITION *)(POSE);
+  DTRACK @ PAGE = TOANGLE(TRACK);
+  DGSPD @ PAGE = TOSPEED(GSPD);
+  DWPT @ PAGE = WPT;
+  DNWPT @ PAGE = NWPT;
+  DDIST @ PAGE = (* U 16 *)(LIMIT(DIST / 10.0, 0.0, 65535.0));
+  DXTE @ PAGE = TOMETERS(XTE);
+  DFUEL @ PAGE = TOKILOS(FUELTOT);
+  DRHGT @ PAGE = TOMETERS(RHEIGHT);
+END
+
+"Subaddress 3: the cautions and the failed terminals as bits, counted
+ from the most significant bit of a word."
+DEF PROC SHOWSTAT(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM PAGE P MFDSTAT;
+  ITEM BITS B 16;
+  PAGE = (* P MFDSTAT *)(LOC(DATA1(BLK)));
+  BITS = 1B'0';
+  FOR I : 1 BY 1 WHILE I <= NCAUT;
+    BIT(BITS, I, 1) = CAUTON(I);
+  DCAUTION @ PAGE = BITS;
+  BITS = 1B'0';
+  FOR R : 1 BY 1 WHILE R <= NTERM;
+    BIT(BITS, R, 1) = RTFAILED(R);
+  DFAILED @ PAGE = BITS;
+  DRANGE @ PAGE = (* U 16 *)(LIMIT(RANGE / 1000.0, 0.0, 65535.0));
+END
+
+"Subaddress 4: one waypoint of the flight plan."
+DEF PROC SHOWPLAN(BLK, INDEX);
+BEGIN
+  ITEM BLK S 15;
+  ITEM INDEX S 15;
+  ITEM PAGE P MFDPLAN;
+  PAGE = (* P MFDPLAN *)(LOC(DATA1(BLK)));
+  DPINDEX @ PAGE = INDEX;
+  DPCOUNT @ PAGE = NWPT;
+  DPNORTH @ PAGE = (* POSITION *)(WPNORTH(INDEX));
+  DPEAST @ PAGE = (* POSITION *)(WPEAST(INDEX));
+  DPALT @ PAGE = TOMETERS(WPALT(INDEX));
+  DPSPD @ PAGE = TOSPEED(WPSPEED(INDEX));
+  DPLOW @ PAGE = WPLOW(INDEX);
+  DPNAME @ PAGE = WPNAME(INDEX);
+END
+
+TERM

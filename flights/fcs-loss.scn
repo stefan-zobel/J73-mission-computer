@@ -1,0 +1,18 @@
+# The flight control system fails for half a minute. The autopilot
+# disconnects and stays off until the pilot sets its switch to off and
+# on again; the aircraft flies straight meanwhile and returns to the
+# flight plan afterwards.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+fuel left 900 right 900
+duration 800
+
+at 160 fault FCS noresp 30
+at 200 cdu ap off
+at 205 cdu ap on
+
+expect exit 0
+expect text CAUTION FCS FAIL
+expect text CAUTION AP DISC
+expect text CLEARED AP DISC
+expect text FLIGHT PLAN COMPLETE
+expect final altitude 1500 30

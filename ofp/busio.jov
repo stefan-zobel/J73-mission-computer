@@ -1,0 +1,375 @@
+START
+!COMPOOL ('BUSDEF');
+!COMPOOL ('ICD');
+!COMPOOL ('STATE');
+!COMPOOL ('PROCS');
+
+"BUSIO - the bus controller. BUILD writes the messages of a minor frame
+ into the window; the main program runs the frame; UNPACK reads what
+ the terminals answered and watches their health."
+
+TYPE MSGKIND STATUS (V(KOUT),        "data to a terminal"
+                     V(KINS), V(KADC), V(KRALT), V(KFUEL), V(KSBY),
+                     V(KCDU),        "data from a terminal"
+                     V(KPOLL),       "status word of a failed terminal"
+                     V(KTEST),       "built-in-test word"
+                     V(KALL));       "broadcast: no terminal answers"
+
+"What each block of the frame is."
+TABLE SLOT (1:MAXBLK);
+  BEGIN
+  ITEM SLOTKIND MSGKIND;
+  ITEM SLOTRT S 15;
+  END
+ITEM NSLOT S 15 = 0;
+
+CONSTANT ITEM BROADCAST S 15 = 31;
+
+"A terminal has failed when the weights of the answers it missed in a
+ row reach MISSLIMIT: three answers that did not come or had the
+ message error bit, or 24 answers with the busy bit. It is good again
+ after GOODLIMIT answers to the poll."
+CONSTANT ITEM MISSANSWER S 15 = 8;
+CONSTANT ITEM MISSBUSY S 15 = 1;
+CONSTANT ITEM MISSLIMIT S 15 = 24;
+CONSTANT ITEM GOODLIMIT S 15 = 3;
+
+CONSTANT ITEM RALTPERIOD F = 0.08;   "seconds between radar heights"
+
+"Adds a message to the frame. The result is its block, or 0 when the
+ frame is full."
+PROC ADD(RTA, TX, SA, WC, KIND) S 15;
+BEGIN
+  ITEM RTA S 15;
+  ITEM TX B 1;
+  ITEM SA S 15;
+  ITEM WC S 15;
+  ITEM KIND MSGKIND;
+  ADD = 0;
+  IF NSLOT < MAXBLK;
+    BEGIN
+    NSLOT = NSLOT + 1;
+    RTADDR(NSLOT) = RTA;
+    TRANSMIT(NSLOT) = TX;
+    SUBADDR(NSLOT) = SA;
+    WORDCNT(NSLOT) = WC;
+    COMMAND2(NSLOT) = 0;
+    CONTROL(NSLOT) = 0;
+    SLOTKIND(NSLOT) = KIND;
+    SLOTRT(NSLOT) = RTA;
+    ADD = NSLOT;
+    END
+END
+
+"A transmit command to a terminal that has not failed."
+PROC ASK(RTA, SA, WC, KIND) S 15;
+BEGIN
+  ITEM RTA S 15;
+  ITEM SA S 15;
+  ITEM WC S 15;
+  ITEM KIND MSGKIND;
+  ASK = 0;
+  IF NOT RTFAILED(RTA);
+    ASK = ADD(RTA, TRUE, SA, WC, KIND);
+END
+
+"A receive command to a terminal that has not failed; its data words
+ are set to zero."
+PROC TELL(RTA, SA, WC) S 15;
+BEGIN
+  ITEM RTA S 15;
+  ITEM SA S 15;
+  ITEM WC S 15;
+  ITEM BLK S 15;
+  ITEM ORIGIN S 15;
+  TELL = 0;
+  IF NOT RTFAILED(RTA);
+    BEGIN
+    BLK = ADD(RTA, FALSE, SA, WC, V(KOUT));
+    IF BLK > 0;
+      BEGIN
+      ORIGIN = HDRWORDS + (BLK - 1) * BLKWORDS + DATAWORD;
+      FOR I : 0 BY 1 WHILE I < WC;
+        BUSWORD(ORIGIN + I) = 0;
+      END
+    TELL = BLK;
+    END
+END
+
+DEF PROC TESTBUILD;
+BEGIN
+  ITEM BLK S 15;
+  NSLOT = 0;
+  FOR R : 1 BY 1 WHILE R <= NTERM;
+    BLK = ADD(R, TRUE, 0, MCBIT, V(KTEST));
+  BLOCKS = NSLOT;
+END
+
+DEF PROC TESTCHECK;
+BEGIN
+  FOR B : 1 BY 1 WHILE B <= NSLOT;
+    BEGIN
+    IF NOANSWER(B) OR MSGERROR(B) OR DATA1(B) <> 0;
+      BEGIN
+      RTFAILED(SLOTRT(B)) = TRUE;
+      RAISE(SLOTRT(B), TRUE);
+      END
+    END
+END
+
+DEF PROC SENDPLAN(INDEX);
+BEGIN
+  ITEM INDEX S 15;
+  ITEM BLK S 15;
+  NSLOT = 0;
+  BLK = TELL(RTMFD, 4, 12);
+  IF BLK > 0;
+    SHOWPLAN(BLK, INDEX);
+  BLOCKS = NSLOT;
+END
+
+"The commands to the flight control system."
+PROC COMMAND(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM CMD P FCSCMD;
+  CMD = (* P FCSCMD *)(LOC(DATA1(BLK)));
+  FCSROLL @ CMD = TOANGLE(ROLLCMD);
+  FCSCLIMB @ CMD = TOCLIMB(VSCMD);
+  FCSTHRUST @ CMD = TORATIO(THRCMD);
+  FCSENGAGE @ CMD = APON;
+END
+
+"The cyclic schedule. Every minor frame reads the INS and commands the
+ flight control system; the slower messages take turns over the eight
+ minor frames of a major frame."
+DEF PROC BUILD(MINOR);
+BEGIN
+  ITEM MINOR S 15;
+  ITEM BLK S 15;
+  ITEM VALVE P FUELCMD;
+  NSLOT = 0;
+  BLK = ASK(RTINS, 1, 12, V(KINS));
+  BLK = TELL(RTFCS, 1, 4);
+  IF BLK > 0;
+    COMMAND(BLK);
+  CASE MINOR;
+    BEGIN
+    (0):
+      BEGIN
+      BLK = ADD(BROADCAST, FALSE, 0, MCSYNC, V(KALL));
+      DATA1(BLK) = (* U 16 *)((CYCLE / 8) MOD 65536);
+      BLK = ASK(RTADC, 1, 3, V(KADC));
+      END
+    (4):
+      BLK = ASK(RTADC, 1, 3, V(KADC));
+    (1):
+      BEGIN
+      BLK = ASK(RTFUEL, 1, 3, V(KFUEL));
+      BLK = TELL(RTMFD, 1, 10);
+      IF BLK > 0;
+        SHOWATT(BLK);
+      END
+    (2, 6):
+      BEGIN
+      BLK = ASK(RTRALT, 1, 2, V(KRALT));
+      BLK = ASK(RTFCS, 2, 3, V(KSBY));
+      END
+    (3):
+      BEGIN
+      BLK = ASK(RTCDU, 1, 4, V(KCDU));
+      BLK = TELL(RTFUEL, 2, 1);
+      IF BLK > 0;
+        BEGIN
+        VALVE = (* P FUELCMD *)(LOC(DATA1(BLK)));
+        CASE CROSSFEED;
+          BEGIN
+          (V(FEEDOFF)): FUELXFEED @ VALVE = 0;
+          (V(LTOR)): FUELXFEED @ VALVE = 1;
+          (V(RTOL)): FUELXFEED @ VALVE = 2;
+          END
+        END
+      END
+    (5):
+      BEGIN
+      BLK = TELL(RTMFD, 1, 10);
+      IF BLK > 0;
+        SHOWATT(BLK);
+      BLK = TELL(RTMFD, 2, 12);
+      IF BLK > 0;
+        SHOWNAV(BLK);
+      END
+    (7):
+      BEGIN
+      BLK = TELL(RTMFD, 3, 3);
+      IF BLK > 0;
+        SHOWSTAT(BLK);
+      "A failed terminal is asked for its status word once in a
+       major frame, until it answers again."
+      FOR R : 1 BY 1 WHILE R <= NTERM;
+        BEGIN
+        IF RTFAILED(R);
+          BLK = ADD(R, TRUE, 0, MCSTATUS, V(KPOLL));
+        END
+      END
+    END
+  BLOCKS = NSLOT;
+END
+
+"Judges the answer to a block and keeps the health of its terminal.
+ The result says whether the data of the block can be used."
+PROC JUDGE(BLK) B 1;
+BEGIN
+  ITEM BLK S 15;
+  ITEM RTNO S 15;
+  RTNO = SLOTRT(BLK);
+  JUDGE = FALSE;
+  IF (NOT SENT(BLK)) OR NOANSWER(BLK) OR MSGERROR(BLK);
+    BEGIN
+    RTMISS(RTNO) = RTMISS(RTNO) + MISSANSWER;
+    RTGOOD(RTNO) = 0;
+    END
+  ELSE IF RTBUSY(BLK);
+    BEGIN
+    RTMISS(RTNO) = RTMISS(RTNO) + MISSBUSY;
+    RTGOOD(RTNO) = 0;
+    END
+  ELSE
+    BEGIN
+    RTMISS(RTNO) = 0;
+    JUDGE = TRUE;
+    IF RTFAILED(RTNO);
+      BEGIN
+      RTGOOD(RTNO) = RTGOOD(RTNO) + 1;
+      IF RTGOOD(RTNO) >= GOODLIMIT;
+        BEGIN
+        RTFAILED(RTNO) = FALSE;
+        RAISE(RTNO, FALSE);
+        END
+      END
+    END
+  IF RTMISS(RTNO) >= MISSLIMIT;
+    BEGIN
+    RTMISS(RTNO) = MISSLIMIT;
+    IF NOT RTFAILED(RTNO);
+      BEGIN
+      RTFAILED(RTNO) = TRUE;
+      RTGOOD(RTNO) = 0;
+      RAISE(RTNO, TRUE);
+      END
+    END
+END
+
+PROC GETINS(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM INS P INSMSG;
+  INS = (* P INSMSG *)(LOC(DATA1(BLK)));
+  INSN = (* F *)(INSNORTH @ INS);
+  INSE = (* F *)(INSEAST @ INS);
+  INSVN = (* F *)(INSVELN @ INS);
+  INSVE = (* F *)(INSVELE @ INS);
+  INSH = (* F *)(INSALT @ INS);
+  INSVV = (* F *)(INSVS @ INS);
+  INSPSI = (* F *)(INSHDG @ INS) * PI;
+  INSTHETA = (* F *)(INSPITCH @ INS) * PI;
+  INSPHI = (* F *)(INSROLL @ INS) * PI;
+  NEWINS = INSVALID @ INS;
+END
+
+PROC GETADC(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM ADC P ADCMSG;
+  ADC = (* P ADCMSG *)(LOC(DATA1(BLK)));
+  BAROALT = (* F *)(ADCALT @ ADC);
+  AIRSPD = (* F *)(ADCTAS @ ADC);
+  BAROVS = (* F *)(ADCVS @ ADC);
+  NEWADC = TRUE;
+END
+
+PROC GETRALT(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM RALT P RALTMSG;
+  ITEM HEIGHT F;
+  RALT = (* P RALTMSG *)(LOC(DATA1(BLK)));
+  HEIGHT = (* F *)(RALTHGT @ RALT);
+  IF RVALID AND RALTVALID @ RALT;
+    RHRATE = (HEIGHT - RHEIGHT) / RALTPERIOD;
+  ELSE
+    RHRATE = 0.0;
+  RHEIGHT = HEIGHT;
+  RVALID = RALTVALID @ RALT;
+  NEWRALT = TRUE;
+END
+
+PROC GETFUEL(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM TANKS P FUELMSG;
+  TANKS = (* P FUELMSG *)(LOC(DATA1(BLK)));
+  FUELL = (* F *)(FUELLEFT @ TANKS);
+  FUELR = (* F *)(FUELRIGHT @ TANKS);
+  FLOW = (* F *)(FUELFLOW @ TANKS);
+  NEWFUEL = TRUE;
+END
+
+PROC GETSBY(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM SBY P FCSMSG;
+  SBY = (* P FCSMSG *)(LOC(DATA1(BLK)));
+  SBYPSI = (* F *)(SBYHDG @ SBY) * PI;
+  SBYTHETA = (* F *)(SBYPITCH @ SBY) * PI;
+  SBYPHI = (* F *)(SBYROLL @ SBY) * PI;
+  NEWSBY = TRUE;
+END
+
+PROC GETCDU(BLK);
+BEGIN
+  ITEM BLK S 15;
+  ITEM PANEL P CDUMSG;
+  PANEL = (* P CDUMSG *)(LOC(DATA1(BLK)));
+  PANELAP = CDUAP @ PANEL;
+  PANELHDG = CDUHDG @ PANEL;
+  PANELALT = CDUALT @ PANEL;
+  PANELSPD = CDUSPD @ PANEL;
+  SELALT = (* F *)(CDUSELALT @ PANEL);
+  SELHDG = (* F *)(CDUSELHDG @ PANEL) * PI;
+  SELSPD = (* F *)(CDUSELSPD @ PANEL);
+  NEWCDU = TRUE;
+END
+
+DEF PROC UNPACK;
+BEGIN
+  NEWINS = FALSE;
+  NEWADC = FALSE;
+  NEWRALT = FALSE;
+  NEWFUEL = FALSE;
+  NEWSBY = FALSE;
+  NEWCDU = FALSE;
+  FOR B : 1 BY 1 WHILE B <= NSLOT;
+    BEGIN
+    IF SLOTKIND(B) <> V(KALL);
+      BEGIN
+      IF JUDGE(B);
+        BEGIN
+        CASE SLOTKIND(B);
+          BEGIN
+          (V(KINS)): GETINS(B);
+          (V(KADC)): GETADC(B);
+          (V(KRALT)): GETRALT(B);
+          (V(KFUEL)): GETFUEL(B);
+          (V(KSBY)): GETSBY(B);
+          (V(KCDU)): GETCDU(B);
+          (DEFAULT): ;
+          END
+        END
+      END
+    END
+  IF RTFAILED(RTRALT);
+    RVALID = FALSE;
+END
+
+TERM

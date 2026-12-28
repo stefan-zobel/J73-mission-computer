@@ -1,0 +1,151 @@
+START
+!COMPOOL ('BUSDEF');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"NAV - navigation. NAVIGATE keeps the best position, velocity, attitude
+ and air data from the sensors that work. STEER follows the flight
+ plan: it finds the cross-track error of the present leg, the track to
+ fly, and the moment to turn to the next leg."
+
+CONSTANT ITEM WINDGAIN F = 0.02;     "share of a new wind sample"
+CONSTANT ITEM CAPTURE F = 1500.0;    "meters of error for 1 radian"
+CONSTANT ITEM MAXCUT F = 0.8;        "largest angle to the leg, radians"
+CONSTANT ITEM TURNBANK F = 0.4363;   "bank angle planned for a turn"
+CONSTANT ITEM MINLEAD F = 300.0;     "least distance to turn early"
+
+ITEM STARTED B 1 = FALSE;            "the first position has arrived"
+ITEM HAVEADC B 1 = FALSE;            "the first air data have arrived"
+
+PROC DISTANCE(DN, DE) F;
+BEGIN
+  ITEM DN F;
+  ITEM DE F;
+  DISTANCE = SQRT(DN * DN + DE * DE);
+END
+
+"The distance from each waypoint to the end of the plan."
+DEF PROC NAVINIT;
+BEGIN
+  WPREMAIN(NWPT) = 0.0;
+  FOR I : NWPT - 1 BY -1 WHILE I >= 1;
+    WPREMAIN(I) = WPREMAIN(I + 1)
+                  + DISTANCE(WPNORTH(I + 1) - WPNORTH(I),
+                             WPEAST(I + 1) - WPEAST(I));
+END
+
+DEF PROC NAVIGATE;
+BEGIN
+  IF NEWADC;
+    HAVEADC = TRUE;
+  IF NEWINS;
+    BEGIN
+    POSN = INSN;
+    POSE = INSE;
+    VELN = INSVN;
+    VELE = INSVE;
+    HDG = INSPSI;
+    PITCH = INSTHETA;
+    ROLL = INSPHI;
+    DEADRK = FALSE;
+    IF NOT STARTED;
+      BEGIN
+      STARTED = TRUE;
+      FROMN = POSN;
+      FROME = POSE;
+      END
+    END
+  ELSE IF RTFAILED(RTINS) AND STARTED;
+    BEGIN
+    "Dead reckoning: the standby heading, the airspeed and the last
+     wind give the velocity; the position follows from it."
+    HDG = SBYPSI;
+    PITCH = SBYTHETA;
+    ROLL = SBYPHI;
+    VELN = TAS * COS(HDG) + WINDN;
+    VELE = TAS * SIN(HDG) + WINDE;
+    POSN = POSN + VELN * DT;
+    POSE = POSE + VELE * DT;
+    DEADRK = TRUE;
+    END
+  IF STARTED;
+    RAISE(CDEADRK, DEADRK);
+  GSPD = DISTANCE(VELN, VELE);
+  IF GSPD > 1.0;
+    TRACK = ARCTAN2(VELE, VELN);
+  IF NOT RTFAILED(RTADC);
+    BEGIN
+    IF HAVEADC;
+      BEGIN
+      ALT = BAROALT;
+      VSPD = BAROVS;
+      TAS = AIRSPD;
+      END
+    END
+  ELSE IF NOT RTFAILED(RTINS);
+    BEGIN
+    "Without air data: inertial altitude, and the airspeed from the
+     ground velocity and the last wind."
+    ALT = INSH;
+    VSPD = INSVV;
+    TAS = DISTANCE(VELN - WINDN, VELE - WINDE);
+    END
+  IF NEWINS AND HAVEADC AND (NOT RTFAILED(RTADC));
+    BEGIN
+    WINDN = WINDN + WINDGAIN * (VELN - TAS * COS(HDG) - WINDN);
+    WINDE = WINDE + WINDGAIN * (VELE - TAS * SIN(HDG) - WINDE);
+    END
+  READY = STARTED AND HAVEADC;
+END
+
+DEF PROC STEER;
+BEGIN
+  ITEM DN F;
+  ITEM DE F;
+  ITEM LEG F;
+  ITEM ALONG F;
+  ITEM LEAD F;
+  ITEM TURN F;
+  ITEM RADIUS F;
+  ITEM TEXT C 40;
+  IF FINISHED OR (NOT READY);
+    RETURN;
+  DN = WPNORTH(WPT) - FROMN;
+  DE = WPEAST(WPT) - FROME;
+  LEG = DISTANCE(DN, DE);
+  COURSE = ARCTAN2(DE, DN);
+  DN = POSN - FROMN;
+  DE = POSE - FROME;
+  ALONG = DN * COS(COURSE) + DE * SIN(COURSE);
+  XTE = DE * COS(COURSE) - DN * SIN(COURSE);
+  DIST = DISTANCE(WPNORTH(WPT) - POSN, WPEAST(WPT) - POSE);
+  "The turn to the next leg starts before the waypoint, by the
+   distance that a turn with the planned bank angle needs."
+  LEAD = 0.0;
+  IF WPT < NWPT;
+    BEGIN
+    TURN = ABS(FOLD(ARCTAN2(WPEAST(WPT + 1) - WPEAST(WPT),
+                            WPNORTH(WPT + 1) - WPNORTH(WPT)) - COURSE));
+    RADIUS = GSPD * GSPD / (GRAV * TAN(TURNBANK));
+    LEAD = LIMIT(RADIUS * TAN(LIMIT(TURN, 0.0, 2.4) / 2.0), MINLEAD,
+                 LEG / 2.0);
+    END
+  IF ALONG >= LEG - LEAD;
+    BEGIN
+    TEXT = 'WAYPOINT';
+    BYTE(TEXT, 9, 5) = WPNAME(WPT);
+    RECEVENT(TEXT);
+    FROMN = WPNORTH(WPT);
+    FROME = WPEAST(WPT);
+    WPT = WPT + 1;
+    IF WPT > NWPT;
+      FINISHED = TRUE;
+    ELSE
+      DIST = DISTANCE(WPNORTH(WPT) - POSN, WPEAST(WPT) - POSE);
+    RETURN;
+    END
+  DESTRK = FOLD(COURSE - LIMIT(XTE / CAPTURE, -MAXCUT, MAXCUT));
+END
+
+TERM

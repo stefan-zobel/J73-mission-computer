@@ -1,0 +1,98 @@
+START
+!COMPOOL ('BUSDEF');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"FUEL - the fuel on board: the crossfeed valve that keeps the tanks
+ level, the distance the fuel lasts, and the cautions."
+
+CONSTANT ITEM PERIOD F = 0.16;       "seconds between fuel messages"
+CONSTANT ITEM FEEDON F = 40.0;       "difference that opens the valve"
+CONSTANT ITEM FEEDDONE F = 5.0;      "difference that closes it"
+CONSTANT ITEM IMBALANCE F = 100.0;   "difference for a caution"
+CONSTANT ITEM LOWFUEL F = 200.0;     "kilograms for a caution"
+CONSTANT ITEM RESERVE F = 1.1;       "caution below this share of the need"
+CONSTANT ITEM AMPLE F = 1.3;         "and no caution above this share"
+CONSTANT ITEM USEGAIN F = 0.01;      "share of a new sample of the use"
+
+ITEM HAVE B 1 = FALSE;               "the first quantities have arrived"
+ITEM BINGO B 1 = FALSE;              "the fuel does not last for the plan"
+ITEM VALVE FEED = V(FEEDOFF);        "the crossfeed last recorded"
+ITEM PRIOR F = 0.0;                  "fuel on board a period ago"
+ITEM USE F = 0.0;                    "kilograms per second that leave"
+
+DEF PROC FUELMGT;
+BEGIN
+  ITEM DIFF F;
+  ITEM NEED F;
+  IF NEWFUEL;
+    BEGIN
+    FUELTOT = FUELL + FUELR;
+    "The use is the rate at which the quantities fall. It is more
+     than the flow to the engine when a tank leaks."
+    IF HAVE;
+      USE = USE + USEGAIN * ((PRIOR - FUELTOT) / PERIOD - USE);
+    ELSE
+      USE = FLOW;
+    PRIOR = FUELTOT;
+    HAVE = TRUE;
+    END
+  ELSE IF RTFAILED(RTFUEL) AND HAVE;
+    BEGIN
+    "Without the fuel system: the last use, counted down."
+    FUELTOT = FUELTOT - USE * PERIOD;
+    IF FUELTOT < 0.0;
+      FUELTOT = 0.0;
+    PRIOR = FUELTOT;
+    END
+  IF NOT HAVE;
+    RETURN;
+
+  DIFF = FUELL - FUELR;
+  CASE CROSSFEED;
+    BEGIN
+    (V(FEEDOFF)):
+      BEGIN
+      IF DIFF > FEEDON;
+        CROSSFEED = V(LTOR);
+      IF DIFF < -FEEDON;
+        CROSSFEED = V(RTOL);
+      END
+    (V(LTOR)):
+      IF DIFF < FEEDDONE;
+        CROSSFEED = V(FEEDOFF);
+    (V(RTOL)):
+      IF DIFF > -FEEDDONE;
+        CROSSFEED = V(FEEDOFF);
+    END
+  IF RTFAILED(RTFUEL);
+    CROSSFEED = V(FEEDOFF);
+  IF CROSSFEED <> VALVE;
+    BEGIN
+    VALVE = CROSSFEED;
+    CASE VALVE;
+      BEGIN
+      (V(FEEDOFF)): RECEVENT('CROSSFEED OFF');
+      (V(LTOR)): RECEVENT('CROSSFEED LEFT TO RIGHT');
+      (V(RTOL)): RECEVENT('CROSSFEED RIGHT TO LEFT');
+      END
+    END
+  RAISE(CIMBAL, ABS(DIFF) > IMBALANCE);
+  RAISE(CFUELLOW, FUELTOT < LOWFUEL);
+
+  IF USE > 0.01;
+    RANGE = FUELTOT / USE * GSPD;
+  NEED = 0.0;
+  IF NOT FINISHED;
+    NEED = DIST + WPREMAIN(WPT);
+  "The caution comes below one limit and goes above a higher one, so
+   it does not flicker when the range is near the need."
+  IF USE > 0.01 AND RANGE < RESERVE * NEED;
+    BINGO = TRUE;
+  IF RANGE > AMPLE * NEED;
+    BINGO = FALSE;
+  RAISE(CBINGO, BINGO);
+END
+
+TERM

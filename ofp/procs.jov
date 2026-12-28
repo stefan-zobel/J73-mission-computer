@@ -1,0 +1,103 @@
+START COMPOOL PROCS;
+
+"PROCS - the procedures the modules of the mission computer offer to
+ each other. The module named in a comment defines them."
+
+"UTIL: arithmetic helpers."
+REF PROC LIMIT(VALUE, LOW, HIGH) F;   "VALUE, kept between LOW and HIGH"
+  BEGIN
+  ITEM VALUE F;
+  ITEM LOW F;
+  ITEM HIGH F;
+  END
+REF PROC FOLD(VALUE) F;                   "an angle, brought into -pi up to pi"
+  ITEM VALUE F;
+REF PROC TOANGLE(VALUE) A,R 0,15;         "radians as an angle word"
+  ITEM VALUE F;
+REF PROC TOMETERS(VALUE) A,R 14,1;        "values as words, kept in range"
+  ITEM VALUE F;
+REF PROC TOSPEED(VALUE) A,R 9,6;
+  ITEM VALUE F;
+REF PROC TOCLIMB(VALUE) A,R 7,8;
+  ITEM VALUE F;
+REF PROC TOKILOS(VALUE) A,R 13,2;
+  ITEM VALUE F;
+REF PROC TORATIO(VALUE) A,R 0,15;
+  ITEM VALUE F;
+
+"RECORDER: the flight recorder and the cautions."
+REF PROC RECHEAD;                     "heading of the record"
+  BEGIN
+  END
+REF PROC RECLINE;                     "one line with the state"
+  BEGIN
+  END
+REF PROC RECEVENT(TEXT);              "one line with the time and a text"
+  ITEM TEXT C 40;
+REF PROC RAISE(INDEX, ON);            "sets or clears a caution"
+  BEGIN
+  ITEM INDEX S 15;
+  ITEM ON B 1;
+  END
+
+"BUSIO: the messages of a frame."
+REF PROC TESTBUILD;                   "asks every terminal for its test word"
+  BEGIN
+  END
+REF PROC TESTCHECK;                   "a terminal that fails the test has failed"
+  BEGIN
+  END
+REF PROC SENDPLAN(INDEX);             "sends a waypoint to the display"
+  ITEM INDEX S 15;
+REF PROC BUILD(MINOR);                "writes the messages of a minor frame"
+  ITEM MINOR S 15;
+REF PROC UNPACK;                      "reads the answers of the frame"
+  BEGIN
+  END
+
+"NAV: where the aircraft is and where it flies."
+REF PROC NAVINIT;
+  BEGIN
+  END
+REF PROC NAVIGATE;                    "every frame: the navigation solution"
+  BEGIN
+  END
+REF PROC STEER;                       "the leg and the track to fly"
+  BEGIN
+  END
+
+"GUIDE: the control laws of the autopilot."
+REF PROC LATERALLAW;                  "bank angle from the track error"
+  BEGIN
+  END
+REF PROC VERTICALLAW;                 "rate of climb from the altitude error"
+  BEGIN
+  END
+REF PROC SPEEDLAW;                    "thrust lever from the speed error"
+  BEGIN
+  END
+
+"MODES: the modes of the autopilot."
+REF PROC SETMODES;
+  BEGIN
+  END
+
+"FUEL: the fuel on board."
+REF PROC FUELMGT;
+  BEGIN
+  END
+
+"DISPLAY: the messages to the display, into a message block."
+REF PROC SHOWATT(BLK);
+  ITEM BLK S 15;
+REF PROC SHOWNAV(BLK);
+  ITEM BLK S 15;
+REF PROC SHOWSTAT(BLK);
+  ITEM BLK S 15;
+REF PROC SHOWPLAN(BLK, INDEX);
+  BEGIN
+  ITEM BLK S 15;
+  ITEM INDEX S 15;
+  END
+
+TERM

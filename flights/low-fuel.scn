@@ -1,0 +1,16 @@
+# Little fuel, and the right tank leaks for a while. The crossfeed
+# valve keeps the tanks level; the cautions follow the fuel that is
+# left and the distance it lasts.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+fuel left 170 right 170
+duration 800
+
+at 100 leak right 0.6
+at 250 leak right 0
+
+expect exit 0
+expect text CAUTION FUEL LOW
+expect text CAUTION BINGO
+expect text CLEARED BINGO
+expect text FLIGHT PLAN COMPLETE
+expect reach 700

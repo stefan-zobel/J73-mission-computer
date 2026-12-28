@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J73 mission computer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>J73 mission computer</h1>
+  <span id="flight"></span>
+  <span id="clock">0:00.0</span>
+  <span id="replay">
+    <button id="play" type="button">Pause</button>
+    <select id="speed" aria-label="Speed">
+      <option value="1">1&times;</option>
+      <option value="4" selected>4&times;</option>
+      <option value="16">16&times;</option>
+      <option value="64">64&times;</option>
+    </select>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Time">
+    <select id="flights" aria-label="Flight"></select>
+  </span>
+  <span id="mode"></span>
+</header>
+
+<main>
+  <section class="panel" id="pfd-panel">
+    <h2>Flight display <small>what the program sends to the display</small></h2>
+    <canvas id="pfd" width="440" height="440"></canvas>
+  </section>
+
+  <section class="panel" id="map-panel">
+    <h2>Navigation display <small>position and flight plan from the program</small></h2>
+    <canvas id="map" width="440" height="440"></canvas>
+  </section>
+
+  <section class="panel" id="status-panel">
+    <h2>Cautions</h2>
+    <ul id="cautions"></ul>
+    <h2>Terminals</h2>
+    <div id="terminals"></div>
+    <h2>Events</h2>
+    <ol id="events"></ol>
+  </section>
+
+  <section class="panel" id="chart-panel">
+    <h2>Recorder <small>bright: the program; magenta: what the autopilot holds; gray: the simulated aircraft</small></h2>
+    <canvas id="chart" width="900" height="250"></canvas>
+  </section>
+
+  <section class="panel" id="live-panel">
+    <h2>Pilot's panel</h2>
+    <div class="row">
+      <span class="label">Autopilot</span>
+      <button type="button" data-event="cdu ap on">On</button>
+      <button type="button" data-event="cdu ap off">Off</button>
+    </div>
+    <div class="row">
+      <span class="label">Lateral</span>
+      <button type="button" data-event="cdu lateral nav">Plan</button>
+      <button type="button" data-event="cdu lateral hdg">Heading</button>
+      <input id="in-heading" type="number" min="0" max="359" value="90" aria-label="Heading in degrees">
+      <button type="button" data-input="in-heading" data-event="cdu heading">Set</button>
+    </div>
+    <div class="row">
+      <span class="label">Vertical</span>
+      <button type="button" data-event="cdu vertical plan">Plan</button>
+      <button type="button" data-event="cdu vertical alt">Altitude</button>
+      <input id="in-altitude" type="number" min="500" max="8000" step="100" value="3000" aria-label="Altitude in meters">
+      <button type="button" data-input="in-altitude" data-event="cdu altitude">Set</button>
+    </div>
+    <div class="row">
+      <span class="label">Speed</span>
+      <button type="button" data-event="cdu speed plan">Plan</button>
+      <button type="button" data-event="cdu speed sel">Selected</button>
+      <input id="in-speed" type="number" min="80" max="200" step="5" value="120" aria-label="Speed in meters per second">
+      <button type="button" data-input="in-speed" data-event="cdu selspeed">Set</button>
+    </div>
+    <h2>Faults</h2>
+    <div class="row">
+      <select id="fault-rt" aria-label="Terminal"></select>
+      <select id="fault-kind" aria-label="Kind of fault">
+        <option value="noresp">no response</option>
+        <option value="busy">busy</option>
+        <option value="merr">message error</option>
+      </select>
+      <button type="button" id="fault-on">Fail</button>
+      <button type="button" id="fault-off">Repair</button>
+    </div>
+    <div class="row">
+      <span class="label">Right tank</span>
+      <button type="button" data-event="leak right 0.6">Leak</button>
+      <button type="button" data-event="leak right 0">Seal</button>
+    </div>
+  </section>
+
+  <section class="panel" id="bus-panel">
+    <h2>Bus monitor <small id="bus-title"></small></h2>
+    <table id="bus"><tbody></tbody></table>
+    <p class="hint">A major frame is eight minor frames of 20 ms. Select a message to see its words.</p>
+  </section>
+
+  <section class="panel" id="source-panel">
+    <h2 id="source-title">Message</h2>
+    <div id="source-cols">
+      <pre id="source"></pre>
+      <table id="values"><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  The mission computer is a JOVIAL (J73) program that runs on J73-jvm. It is the bus controller of a
+  simulated MIL-STD-1553B bus; the aircraft and its seven terminals are simulated. Distances are in
+  meters, speeds in meters per second.
+</footer>
+
+<script src="sources.js"></script>
+<script src="live.js"></script>
+<script src="cockpit.js"></script>
+</body>
+</html>

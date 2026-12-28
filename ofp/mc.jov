@@ -1,0 +1,104 @@
+START
+!COMPOOL ('J73IO');
+!COMPOOL ('J73BUS');
+!COMPOOL ('BUSDEF');
+!COMPOOL ('STATE');
+!COMPOOL ('PLAN');
+!COMPOOL ('PROCS');
+
+"MC - the mission computer of a small aircraft: an operational flight
+ program. It is the bus controller of a MIL-STD-1553B bus. Fifty times
+ a second it reads the sensors, navigates along the flight plan, flies
+ the aircraft through the autopilot, watches the fuel and the health
+ of the terminals, and tells the display and the flight recorder.
+
+ Run it with the name of a flight: j73 run ... mc.jov ... -- nominal"
+
+PROGRAM MC;
+BEGIN
+  ITEM OPTIONS C 80 = 'FLIGHT=nominal';
+  ITEM TEXT C 80;
+  ITEM LENGTH S 15;
+  ITEM MINOR S 15;
+
+  IF ARGCNT > 0;
+    BEGIN
+    GETARG(1 : TEXT, LENGTH);
+    BYTE(OPTIONS, 7, 73) = TEXT;
+    END
+  IF BUSOPEN('AIRCRAFT', OPTIONS, LOC(HDR),
+             WORDSIZE(HDR) + WORDSIZE(MSG)) <> V(NORM);
+    BEGIN
+    PUTA(SYSERR, 'MC: the bus does not open', 0);
+    ENDREC(SYSERR);
+    STOP 2;
+    END
+  RECHEAD;
+  NAVINIT;
+
+  "Power-up: the self-test, then the flight plan for the display."
+  POWERUP ABORT NOGO;
+  FOR I : 1 BY 1 WHILE I <= NWPT AND RUNNING;
+    BEGIN
+    SENDPLAN(I);
+    FRAME;
+    UNPACK;
+    END
+
+  "The cyclic executive: one pass is one minor frame of 20 ms, eight
+   minor frames are a major frame."
+  WHILE RUNNING AND (NOT FINISHED);
+    BEGIN
+    MINOR = CYCLE MOD 8;
+    BUILD(MINOR);
+    FRAME;
+    UNPACK;
+    NAVIGATE;
+    CASE MINOR;
+      BEGIN
+      (0, 4):
+        BEGIN
+        STEER;
+        VERTICALLAW;
+        SPEEDLAW;
+        END
+      (1): FUELMGT;
+      (3): SETMODES;
+      (DEFAULT): ;
+      END
+    LATERALLAW;
+    IF CYCLE MOD 50 = 0;
+      RECLINE;
+    END
+
+  IF FINISHED;
+    RECEVENT('FLIGHT PLAN COMPLETE');
+  ELSE
+    RECEVENT('END OF THE SIMULATION');
+  BUSSHUT;
+  STOP;
+
+NOGO:
+  RECEVENT('NO-GO');
+  BUSSHUT;
+  STOP 3;
+
+  "One frame of the bus, and the time."
+  PROC FRAME;
+  BEGIN
+    BUSFRAME(: RUNNING);
+    CYCLE = CYCLE + 1;
+    NOW = (* F *)(CYCLE) / 50.0;
+  END
+
+  "The aircraft does not fly without its position and its controls."
+  PROC POWERUP;
+  BEGIN
+    TESTBUILD;
+    FRAME;
+    TESTCHECK;
+    IF RTFAILED(RTINS) OR RTFAILED(RTFCS);
+      ABORT;
+  END
+END
+TERM

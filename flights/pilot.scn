@@ -1,0 +1,20 @@
+# The pilot takes over parts of the flight on the panel: a selected
+# heading and altitude for a while, then a selected speed, then back
+# to the flight plan.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+fuel left 900 right 900
+duration 900
+
+at 90 cdu heading 60
+at 90 cdu lateral hdg
+at 95 cdu altitude 3800
+at 95 cdu vertical alt
+at 150 cdu lateral nav
+at 170 cdu vertical plan
+at 300 cdu selspeed 140
+at 300 cdu speed sel
+at 360 cdu speed plan
+
+expect exit 0
+expect text FLIGHT PLAN COMPLETE
+expect final altitude 1500 30

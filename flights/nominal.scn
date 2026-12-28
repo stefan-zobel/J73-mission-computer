@@ -1,0 +1,10 @@
+# The flight plan in still air: seven waypoints, a climb, a descent and
+# two legs at radar height.
+start north 0 east 0 altitude 3000 speed 120 heading 45
+fuel left 900 right 900
+duration 700
+
+expect exit 0
+expect text FLIGHT PLAN COMPLETE
+expect reach 700
+expect final altitude 1500 30
