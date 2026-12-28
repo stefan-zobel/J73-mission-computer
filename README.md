@@ -10,7 +10,10 @@ The program runs on J73-jvm, an implementation of J73 on the Java virtual machin
 and uses its virtual bus. The aircraft, its seven remote terminals and the faults are a simulation
 in Java; a cockpit page in the browser shows a flight, live or from a record.
 
-![The cockpit page during the flight sensor-loss](docs/img/cockpit.png)
+[![The cockpit page during the flight sensor-loss](docs/img/cockpit.png)](https://stefan-zobel.github.io/J73-mission-computer/replay/index.html?flight=sensor-loss)
+
+Watch a recorded flight in the browser: [nominal](https://stefan-zobel.github.io/J73-mission-computer/replay/index.html?flight=nominal), in which nothing fails, or
+[sensor-loss](https://stefan-zobel.github.io/J73-mission-computer/replay/index.html?flight=sensor-loss), with failed sensors.
 
 The flight display and the navigation display show only what the J73 program sends to the display
 terminal. The bus monitor shows the messages of a major frame; for a selected message the page
