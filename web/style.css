@@ -121,7 +121,7 @@ body.replay #status-panel { grid-row: span 2; }
 }
 .msg.tx { border-left: 3px solid var(--cyan); }
 .msg.rx { border-left: 3px solid var(--magenta); }
-.msg.mode { border-left: 3px solid var(--dim); }
+.msg.mode { border-left: 3px solid var(--dim); cursor: default; }
 .msg.bad { border-color: var(--red); color: var(--red); background: #3a1414; }
 .msg.busy { border-color: var(--amber); color: var(--amber); }
 .msg.selected { outline: 2px solid var(--cyan); }

@@ -835,7 +835,9 @@ function setup() {
   };
   $("speed").onchange = () => { speed = parseFloat($("speed").value); };
   $("seek").oninput = () => seek(parseFloat($("seek").value));
-  $("bus").onclick = e => {
+  // Not onclick: the rows are drawn anew while a flight runs, and a click is lost when that happens
+  // between the press and the release of the button.
+  $("bus").onpointerdown = e => {
     const key = e.target.dataset && e.target.dataset.key;
     if (key && MESSAGES[key]) {
       selected = key;

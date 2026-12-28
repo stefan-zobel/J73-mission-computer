@@ -14,6 +14,8 @@ in Java; a cockpit page in the browser shows a flight, live or from a record.
 
 Watch a recorded flight in the browser: [nominal](https://stefan-zobel.github.io/J73-mission-computer/replay/index.html?flight=nominal), in which nothing fails, or
 [sensor-loss](https://stefan-zobel.github.io/J73-mission-computer/replay/index.html?flight=sensor-loss), with failed sensors.
+Drag the time slider to move through the flight, and select a message in the bus monitor to see its
+J73 declaration and its values.
 
 The flight display and the navigation display show only what the J73 program sends to the display
 terminal. The bus monitor shows the messages of a major frame; for a selected message the page
